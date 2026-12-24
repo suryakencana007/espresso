@@ -13,8 +13,23 @@ Looking for the exhaustive, line-by-line list? See the
 or browse [GitHub releases](https://github.com/suryakencana007/espresso/releases).
 
 ::: tip Latest release
-**v2.6.0** — *Guarded Routes* · 25 December 2026
+**v2.7.0** — *Typed Routes* · 25 December 2026
 :::
+
+---
+
+## v2.7.0 — Typed Routes
+
+**25 December 2026 · minor release** · no upgrade steps needed
+
+**A path and a body on `OpenAPIRouter`.** A handler with two extractors can be
+registered as it is, so both reach the specification. It used to panic.
+
+**Return your own errors.** `HandlerErrors(mapper)` turns the errors handlers
+return into responses in one place, so a handler does not build an `*Error`.
+
+**Response headers on `JSON[T]`.** Set `Header` for an `ETag` and keep the body's
+schema.
 
 ---
 
