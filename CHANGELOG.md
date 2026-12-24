@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registration. `Router` is unchanged: there, use `Lungo`.
 - The specification no longer loses the parameters or body of an extractor that
   follows `File` or `Files`.
+- An `any` field is documented as any JSON value instead of an object.
 
 ## [2.6.0] - 2026-12-25
 

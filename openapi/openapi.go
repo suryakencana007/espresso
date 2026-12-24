@@ -442,6 +442,8 @@ func generateSchemaFromTypeVisited(t reflect.Type, visited map[reflect.Type]bool
 		return generateSchemaFromStructVisited(t, visited)
 	case reflect.Pointer:
 		return generateSchemaFromTypeVisited(t.Elem(), visited)
+	case reflect.Interface:
+		return &Schema{} // any JSON value, not only an object
 	default:
 		return &Schema{Type: "object"}
 	}
