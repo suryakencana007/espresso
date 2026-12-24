@@ -185,7 +185,7 @@ func (r *Router) gracefulShutdown(parentCtx context.Context, srv *http.Server, t
 	defer cancel()
 
 	// 1. Run user-registered hooks in order
-	for i, hook := range r.shutdownHooks {
+	for i, hook := range r.base().shutdownHooks {
 		runHookSafely(shutdownCtx, hook, i)
 	}
 

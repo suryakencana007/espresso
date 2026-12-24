@@ -2,12 +2,14 @@
 package openapi
 
 import (
+	"encoding"
 	"encoding/json"
 	"net/http"
 	"reflect"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/suryakencana007/espresso/v2/internal/errorenvelope"
 )
@@ -413,6 +415,9 @@ func generateSchemaFromTypeVisited(t reflect.Type, visited map[reflect.Type]bool
 	if t == nil {
 		return &Schema{Type: "object"}
 	}
+	if schema := textSchema(t); schema != nil {
+		return schema
+	}
 
 	switch t.Kind() {
 	case reflect.String:
@@ -440,6 +445,65 @@ func generateSchemaFromTypeVisited(t reflect.Type, visited map[reflect.Type]bool
 	default:
 		return &Schema{Type: "object"}
 	}
+}
+
+var (
+	timeType      = reflect.TypeFor[time.Time]()
+	jsonMarshaler = reflect.TypeFor[json.Marshaler]()
+	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
+
+	textUnmarshaler = reflect.TypeFor[encoding.TextUnmarshaler]()
+)
+
+// textSchema is the schema of a type that JSON writes as a string: a time, or
+// one with its own text form, such as a UUID, which is otherwise an array or an
+// object by its kind. nil for every other type.
+func textSchema(t reflect.Type) *Schema {
+	// A pointer is its element's schema, unless only the pointer has the text
+	// method, which JSON then uses for the pointer and not for a plain value.
+	if t.Kind() == reflect.Pointer {
+		if t.Implements(textMarshaler) && !t.Elem().Implements(textMarshaler) && !t.Implements(jsonMarshaler) {
+			return &Schema{Type: "string"}
+		}
+		return nil
+	}
+	switch {
+	case t == timeType:
+		return &Schema{Type: "string", Format: "date-time"}
+	// Its own JSON form wins over its text form, and may be anything.
+	case t.Implements(jsonMarshaler) || !t.Implements(textMarshaler):
+		return nil
+	case t.Kind() == reflect.Array && t.Len() == 16 && t.Name() == "UUID":
+		return &Schema{Type: "string", Format: "uuid"}
+	}
+	return &Schema{Type: "string"}
+}
+
+// parameterSchema is the schema of a path or query parameter, which is read
+// from text: a type that reads itself is a string, however it is written.
+func parameterSchema(t reflect.Type) *Schema {
+	elem := t
+	if elem.Kind() == reflect.Pointer {
+		elem = elem.Elem()
+	}
+	switch elem.Kind() {
+	// The extractors parse these by kind, so their text methods say nothing here.
+	case reflect.String:
+		return &Schema{Type: "string"}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return &Schema{Type: "integer"}
+	case reflect.Float32, reflect.Float64:
+		return &Schema{Type: "number", Format: "double"}
+	case reflect.Bool:
+		return &Schema{Type: "boolean"}
+	case reflect.Array, reflect.Slice, reflect.Struct, reflect.Map:
+		if textSchema(elem) == nil && reflect.PointerTo(elem).Implements(textUnmarshaler) {
+			return &Schema{Type: "string"}
+		}
+	default:
+	}
+	return GenerateSchemaFromType(t)
 }
 
 // generateSchemaFromStructVisited produces the object-schema shape for a

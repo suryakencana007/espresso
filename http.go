@@ -44,6 +44,9 @@ func putBuffer(buf *bytes.Buffer) {
 	bufferPool.Put(buf)
 }
 
+// strictAPI is sonic as sonic.Unmarshal uses it, refusing unknown fields.
+var strictAPI = sonic.Config{DisallowUnknownFields: true}.Froze()
+
 // DecodeSafeJSONLimit safely decodes JSON from an HTTP request body,
 // rejecting bodies larger than limit with ErrRequestEntityTooLarge (413).
 // Reads through a pooled buffer under an io.LimitReader capped at
@@ -70,7 +73,11 @@ func DecodeSafeJSONLimit[Req any](r *http.Request, req *Req, limit int64) error 
 		return ErrRequestEntityTooLarge(fmt.Sprintf("body exceeds %d bytes", limit))
 	}
 
-	if err := sonic.Unmarshal(buf.Bytes(), req); err != nil {
+	unmarshal := sonic.Unmarshal
+	if strictJSON(r.Context()) {
+		unmarshal = strictAPI.Unmarshal
+	}
+	if err := unmarshal(buf.Bytes(), req); err != nil {
 		return fmt.Errorf("invalid JSON format: %w", err)
 	}
 	return nil

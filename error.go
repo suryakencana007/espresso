@@ -345,16 +345,27 @@ func translateLayerError(err error) (*Error, bool) {
 // a 413 Payload Too Large envelope. Otherwise it's wrapped as a 400 Bad
 // Request.
 func writeExtractError(w http.ResponseWriter, r *http.Request, err error) {
-	var espErr *Error
-	if errors.As(err, &espErr) {
-		writeErrorResponse(w, r, espErr)
-		return
+	writeErrorResponse(w, r, extractError(r, err))
+}
+
+// extractError is the answer to a request an extractor refused: the
+// application's wording when ExtractErrors gives one.
+func extractError(r *http.Request, err error) *Error {
+	var espErr, cause *Error
+	switch {
+	case errors.As(err, &espErr):
+		cause = espErr
+	case errors.Is(err, bodylimit.ErrBodyTooLarge):
+		espErr = ErrRequestEntityTooLarge(err.Error())
+		cause = ErrRequestEntityTooLarge(err.Error()).Wrap(err)
+	default:
+		espErr = ErrBadRequest(err.Error())
+		cause = ErrBadRequest(err.Error()).Wrap(err)
 	}
-	if errors.Is(err, bodylimit.ErrBodyTooLarge) {
-		writeErrorResponse(w, r, ErrRequestEntityTooLarge(err.Error()))
-		return
+	if mapped := mappedExtractError(r, cause); mapped != nil {
+		return mapped
 	}
-	writeErrorResponse(w, r, ErrBadRequest(err.Error()))
+	return espErr
 }
 
 // ============================================
