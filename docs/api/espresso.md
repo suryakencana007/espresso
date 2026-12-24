@@ -130,6 +130,12 @@ by design (fail-fast introduced in v2.2).
 func Lungo[Req1 FromRequest, Req2 FromRequest, Res IntoResponse](fn func(context.Context, Req1, Req2) (Res, error)) http.HandlerFunc
 ```
 
+On `OpenAPIRouter`, register the two-extractor handler itself, without `Lungo`,
+so that its types reach the specification.
+
+`HandlerErrors(mapper)` turns the errors handlers return into responses in one
+place, and `JSON[T].Header` adds response headers such as `ETag`.
+
 `LungoNoErr` is the no-error variant for handlers that cannot fail.
 
 Example:

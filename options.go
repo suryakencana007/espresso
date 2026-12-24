@@ -43,7 +43,9 @@ func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) htt
 // that could not be written); the *Error it returns is written. nil asks the
 // HandlerErrors further out, and with none left the answer is as without it: the
 // *Error the error carries, or 500. A mapper that must not replace a status the
-// handler chose returns nil for errors.As(err, new(*espresso.Error)).
+// handler chose returns nil for errors.As(err, new(*espresso.Error)). Return nil
+// for what you do not know: a service layer's validation failure or timeout also
+// passes here, and nil keeps its 400 or 503.
 //
 //	router.Use(espresso.HandlerErrors(func(_ *http.Request, err error) *espresso.Error {
 //	    if errors.Is(err, store.ErrNotFound) {

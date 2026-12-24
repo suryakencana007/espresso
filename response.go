@@ -75,6 +75,10 @@ func (j JSON[T]) WriteResponse(w http.ResponseWriter) error {
 	data = append(data, '\n')
 
 	for name, values := range j.Header {
+		// The framing headers are this writer's, as with Error.WithHeader.
+		if isReservedHeader(name) {
+			continue
+		}
 		for _, value := range values {
 			w.Header().Add(name, value)
 		}

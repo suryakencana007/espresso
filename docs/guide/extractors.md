@@ -279,6 +279,10 @@ registered with the typed `espresso.Lungo()` constructor (or
 (`router.Get/Post/Handle`) carries a single request slot, so it **panics at
 registration** if a handler declares a second extractor.
 
+`OpenAPIRouter` is the exception: it also takes the handler itself,
+`router.Patch("/users/{id}", updateUser)`, because it reads the types for the
+specification, which the `http.HandlerFunc` that `Lungo` returns does not show.
+
 ```go
 import "github.com/suryakencana007/espresso/v2/extractor"
 

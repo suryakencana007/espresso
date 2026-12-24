@@ -51,6 +51,10 @@ func isTwoExtractorShape(t reflect.Type) bool {
 	if t.NumOut() == 0 || t.NumOut() > 2 || t.NumOut() == 2 && t.Out(1) != errorType {
 		return false
 	}
+	// As with Lungo: else a lone error would be written as a 200 body.
+	if !t.Out(0).Implements(intoResponseType) {
+		return false
+	}
 	extractors := 0
 	for i := range t.NumIn() {
 		arg := t.In(i)
@@ -66,3 +70,5 @@ func isTwoExtractorShape(t reflect.Type) bool {
 	}
 	return extractors == 2
 }
+
+var intoResponseType = reflect.TypeFor[IntoResponse]()

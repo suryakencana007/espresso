@@ -14,7 +14,8 @@ import (
 
 // HandlerInfo contains extracted type information from a handler function.
 type HandlerInfo struct {
-	// RequestTypes are the inner types from extractors (T from Path[T], Query[T], etc.)
+	// RequestTypes are the inner types from extractors (T from Path[T], Query[T], etc.),
+	// index-aligned with ExtractorKinds; nil for one without a type, such as File.
 	RequestTypes []reflect.Type
 
 	// ResponseType is the inner type from response (T from JSON[T])

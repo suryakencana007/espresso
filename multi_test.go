@@ -102,6 +102,9 @@ func TestOpenAPITwoExtractorShapes(t *testing.T) {
 		t.Fatalf("path parameter lost: %+v", op.Parameters)
 	}
 	for name, handler := range map[string]any{
+		"an error alone": func(context.Context, *extractor.Path[byName], *espresso.JSON[named]) error {
+			return nil
+		},
 		"a concrete error type": func(context.Context, *extractor.Path[byName], *espresso.JSON[named]) (espresso.JSON[named], *espresso.Error) {
 			return espresso.JSON[named]{}, nil
 		},
