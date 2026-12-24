@@ -64,3 +64,10 @@ func TestParameterSchemas(t *testing.T) {
 		}
 	}
 }
+
+func TestAnyIsAnyJSONValue(t *testing.T) {
+	s := GenerateSchemaFromType(reflect.TypeFor[map[string]any]())
+	if inner, ok := s.AdditionalProperties.(*Schema); !ok || inner.Type != "" {
+		t.Fatalf("%+v", s.AdditionalProperties)
+	}
+}

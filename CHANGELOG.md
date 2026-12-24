@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `HandlerErrors(mapper)` middleware: turn the errors handlers return into
+  responses in one place.
+- `JSON[T].Header`: response headers, such as `ETag`, without a wrapper type that
+  would hide the body's schema from the specification.
+
+### Fixed
+
+- `OpenAPIRouter` takes a handler with two extractors, such as
+  `func(ctx, *extractor.Path[P], *JSON[Req])`, instead of panicking at
+  registration. `Router` is unchanged: there, use `Lungo`.
+- The specification no longer loses the parameters or body of an extractor that
+  follows `File` or `Files`: `HandlerInfo.RequestTypes` now holds a nil entry
+  for them, aligned with `ExtractorKinds`.
+- An `any` field is documented as any JSON value instead of an object.
+
 ## [2.6.0] - 2026-12-25
 
 A minor release for applications that guard routes one by one and want them to

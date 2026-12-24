@@ -53,6 +53,9 @@ type JSON[T any] struct {
 	StatusCode int
 	Data       T
 	Cookies    []*http.Cookie
+	// Header holds more response headers, such as ETag. Content-Type is always
+	// application/json.
+	Header http.Header
 }
 
 // WriteResponse implements IntoResponse by writing JSON to the response.
@@ -71,6 +74,15 @@ func (j JSON[T]) WriteResponse(w http.ResponseWriter) error {
 	}
 	data = append(data, '\n')
 
+	for name, values := range j.Header {
+		// The framing headers are this writer's, as with Error.WithHeader.
+		if isReservedHeader(name) {
+			continue
+		}
+		for _, value := range values {
+			w.Header().Add(name, value)
+		}
+	}
 	for _, c := range j.Cookies {
 		http.SetCookie(w, c)
 	}
@@ -88,6 +100,7 @@ func (j JSON[T]) WriteResponse(w http.ResponseWriter) error {
 // This is used by the handler for object pooling.
 func (j *JSON[T]) Reset() {
 	j.StatusCode = 0
+	j.Header = nil
 	var zero T
 	j.Data = zero
 	j.Cookies = j.Cookies[:0]
