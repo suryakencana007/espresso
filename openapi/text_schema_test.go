@@ -40,3 +40,27 @@ func TestTextAndTimeSchemas(t *testing.T) {
 		}
 	}
 }
+
+type status int
+
+func (status) MarshalText() ([]byte, error) { return nil, nil }
+
+type list []string
+
+func (*list) UnmarshalText([]byte) error { return nil }
+
+// A parameter is documented as it is read: by kind where the kind is basic.
+func TestParameterSchemas(t *testing.T) {
+	for typ, want := range map[reflect.Type]string{
+		reflect.TypeFor[status]():  "integer",
+		reflect.TypeFor[*status](): "integer",
+		reflect.TypeFor[list]():    "string",
+		reflect.TypeFor[*list]():   "string",
+		reflect.TypeFor[UUID]():    "string",
+		reflect.TypeFor[[]int]():   "array",
+	} {
+		if got := parameterSchema(typ); got.Type != want {
+			t.Errorf("%v: %s, want %s", typ, got.Type, want)
+		}
+	}
+}

@@ -487,7 +487,17 @@ func parameterSchema(t reflect.Type) *Schema {
 		elem = elem.Elem()
 	}
 	switch elem.Kind() {
-	case reflect.Array, reflect.Struct, reflect.Map:
+	// The extractors parse these by kind, so their text methods say nothing here.
+	case reflect.String:
+		return &Schema{Type: "string"}
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
+		return &Schema{Type: "integer"}
+	case reflect.Float32, reflect.Float64:
+		return &Schema{Type: "number", Format: "double"}
+	case reflect.Bool:
+		return &Schema{Type: "boolean"}
+	case reflect.Array, reflect.Slice, reflect.Struct, reflect.Map:
 		if textSchema(elem) == nil && reflect.PointerTo(elem).Implements(textUnmarshaler) {
 			return &Schema{Type: "string"}
 		}
