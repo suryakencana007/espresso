@@ -66,7 +66,7 @@ export default defineConfig({
         ],
       },
       {
-        text: "v2.5.1",
+        text: "v2.6.0",
         items: [
           { text: "Changelog", link: "/changelog" },
           {

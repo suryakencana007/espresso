@@ -7,8 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-Additive: nothing existing changes, except the two schema and extractor gaps
-under Fixed.
+## [2.6.0] - 2026-12-25
+
+A minor release for applications that guard routes one by one and want them to
+stay in the OpenAPI specification.
+
+**Upgrade from v2.5.1:** nothing to change. Nothing existing changes, except the
+schema and extractor gaps under Fixed: a specification generated again may now
+say `string` where it said `array` or `object`.
 
 ### Added
 
