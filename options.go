@@ -8,6 +8,7 @@ import (
 type (
 	strictJSONKey    struct{}
 	extractErrorsKey struct{}
+	handlerErrorsKey struct{}
 )
 
 // StrictJSON is middleware that makes JSON[T] refuse a body with a field T does
@@ -33,6 +34,22 @@ func StrictJSON() func(http.Handler) http.Handler { return withValue(strictJSONK
 //	}))
 func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) http.Handler {
 	return withValue(extractErrorsKey{}, to)
+}
+
+// HandlerErrors is middleware that lets an application turn the errors its
+// handlers return into responses, so that a handler returns its own error types
+// instead of building an *Error. to gets the request and the error; the *Error it
+// returns is written, and nil keeps the framework's own answer (500 for an error
+// it does not know).
+//
+//	router.Use(espresso.HandlerErrors(func(_ *http.Request, err error) *espresso.Error {
+//	    if errors.Is(err, store.ErrNotFound) {
+//	        return espresso.ErrNotFound("Data tidak ditemukan.").Wrap(err)
+//	    }
+//	    return nil
+//	}))
+func HandlerErrors(to func(*http.Request, error) *Error) func(http.Handler) http.Handler {
+	return withValue(handlerErrorsKey{}, to)
 }
 
 func withValue(key, value any) func(http.Handler) http.Handler {

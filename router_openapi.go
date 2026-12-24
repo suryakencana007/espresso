@@ -83,50 +83,59 @@ func (r *OpenAPIRouter) With(mw ...func(http.Handler) http.Handler) *OpenAPIRout
 // Get registers a GET handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Get(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodGet, path, handler, opts...)
-	r.router.Get(path, handler)
+	r.router.Get(path, served(handler))
 	return r
 }
 
 // Post registers a POST handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Post(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodPost, path, handler, opts...)
-	r.router.Post(path, handler)
+	r.router.Post(path, served(handler))
 	return r
 }
 
 // Put registers a PUT handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Put(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodPut, path, handler, opts...)
-	r.router.Put(path, handler)
+	r.router.Put(path, served(handler))
 	return r
 }
 
 // Delete registers a DELETE handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Delete(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodDelete, path, handler, opts...)
-	r.router.Delete(path, handler)
+	r.router.Delete(path, served(handler))
 	return r
 }
 
 // Patch registers a PATCH handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Patch(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodPatch, path, handler, opts...)
-	r.router.Patch(path, handler)
+	r.router.Patch(path, served(handler))
 	return r
 }
 
 // Options registers an OPTIONS handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Options(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodOptions, path, handler, opts...)
-	r.router.Options(path, handler)
+	r.router.Options(path, served(handler))
 	return r
 }
 
 // Head registers a HEAD handler with OpenAPI documentation.
 func (r *OpenAPIRouter) Head(path string, handler any, opts ...openapi.OperationOption) *OpenAPIRouter {
 	r.registerPath(http.MethodHead, path, handler, opts...)
-	r.router.Head(path, handler)
+	r.router.Head(path, served(handler))
 	return r
+}
+
+// served is what the router is given for handler: itself, unless it has more
+// extractors than the router's reflection path takes.
+func served(handler any) any {
+	if h, ok := multiHandler(handler); ok {
+		return h
+	}
+	return handler
 }
 
 // registerPath introspects the handler and generates OpenAPI documentation.

@@ -283,6 +283,12 @@ func requestIDFromContext(r *http.Request, err *Error) string {
 // errors are mapped to their contract status via translateLayerError.
 // Anything else is wrapped as a 500 Internal Server Error.
 func writeHandlerError(w http.ResponseWriter, r *http.Request, err error) {
+	if to, ok := r.Context().Value(handlerErrorsKey{}).(func(*http.Request, error) *Error); ok && to != nil {
+		if mapped := to(r, err); mapped != nil {
+			writeErrorResponse(w, r, mapped)
+			return
+		}
+	}
 	var espErr *Error
 	if errors.As(err, &espErr) {
 		writeErrorResponse(w, r, espErr)

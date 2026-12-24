@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `HandlerErrors(mapper)` middleware: turn the errors handlers return into
+  responses in one place.
+
+### Fixed
+
+- `OpenAPIRouter` takes a handler with two or more extractors, such as
+  `func(ctx, *extractor.Path[P], *JSON[Req])`, instead of panicking at
+  registration. `Router` is unchanged: there, use `Lungo`.
+
 ## [2.6.0] - 2026-12-25
 
 A minor release for applications that guard routes one by one and want them to
