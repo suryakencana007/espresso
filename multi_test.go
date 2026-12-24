@@ -123,10 +123,15 @@ func TestOpenAPITwoExtractorShapes(t *testing.T) {
 	}
 }
 
-func TestHandlerErrorsKeepsAChosenStatusAndAsksOutwards(t *testing.T) {
-	outer := func(*http.Request, error) *espresso.Error { return espresso.ErrNotFound("outer") }
+func TestHandlerErrorsSeesEveryErrorAndAsksOutwards(t *testing.T) {
+	outer := func(_ *http.Request, err error) *espresso.Error {
+		if errors.As(err, new(*espresso.Error)) {
+			return nil
+		}
+		return espresso.ErrNotFound("outer")
+	}
 	inner := func(_ *http.Request, err error) *espresso.Error {
-		if errors.Is(err, errGone) {
+		if errors.Is(err, errGone) && !errors.As(err, new(*espresso.Error)) {
 			return espresso.ErrNotFound("inner")
 		}
 		return nil

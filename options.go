@@ -38,9 +38,12 @@ func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) htt
 
 // HandlerErrors is middleware that lets an application turn the errors its
 // handlers return into responses, so that a handler returns its own error types
-// instead of building an *Error. to gets the request and an error that carries no
-// *Error; the *Error it returns is written. nil asks the HandlerErrors further out,
-// and with none left the answer is the framework's own (500).
+// instead of building an *Error. to gets the request and every error on its way to
+// the client, those that carry an *Error and the framework's own too (a response
+// that could not be written); the *Error it returns is written. nil asks the
+// HandlerErrors further out, and with none left the answer is as without it: the
+// *Error the error carries, or 500. A mapper that must not replace a status the
+// handler chose returns nil for errors.As(err, new(*espresso.Error)).
 //
 //	router.Use(espresso.HandlerErrors(func(_ *http.Request, err error) *espresso.Error {
 //	    if errors.Is(err, store.ErrNotFound) {
