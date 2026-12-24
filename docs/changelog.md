@@ -13,8 +13,32 @@ Looking for the exhaustive, line-by-line list? See the
 or browse [GitHub releases](https://github.com/suryakencana007/espresso/releases).
 
 ::: tip Latest release
-**v2.5.1** — *Safer Response Writes* · 16 November 2026
+**v2.6.0** — *Guarded Routes* · 25 December 2026
 :::
+
+---
+
+## v2.6.0 — Guarded Routes
+
+**25 December 2026 · minor release** · no upgrade steps needed
+
+**Guard some routes without losing their documentation.** `With` on `Router`
+and `OpenAPIRouter` adds middleware for the routes registered through it. The
+`OpenAPIRouter` still reads the handler's types, so a guarded route stays in the
+specification; wrapping a handler by hand used to drop it.
+
+```go
+router.With(requireAdmin).Delete("/users/{id}", deleteUser,
+    openapi.Security("bearer"))
+```
+
+**Refuse unknown fields, and word the errors yourself.** `StrictJSON()` makes
+`JSON[T]` refuse a field the type does not have. `ExtractErrors(mapper)` lets an
+application answer a refused request in its own words.
+
+**UUIDs and times are strings.** The specification wrote a UUID as an array of
+integers and a time as an object, and `extractor.Path` and `Query` could not
+read a UUID at all. Both now do what JSON does.
 
 ---
 
