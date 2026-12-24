@@ -2,12 +2,14 @@
 package openapi
 
 import (
+	"encoding"
 	"encoding/json"
 	"net/http"
 	"reflect"
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/suryakencana007/espresso/v2/internal/errorenvelope"
 )
@@ -413,6 +415,9 @@ func generateSchemaFromTypeVisited(t reflect.Type, visited map[reflect.Type]bool
 	if t == nil {
 		return &Schema{Type: "object"}
 	}
+	if schema := textSchema(t); schema != nil {
+		return schema
+	}
 
 	switch t.Kind() {
 	case reflect.String:
@@ -440,6 +445,32 @@ func generateSchemaFromTypeVisited(t reflect.Type, visited map[reflect.Type]bool
 	default:
 		return &Schema{Type: "object"}
 	}
+}
+
+var (
+	timeType      = reflect.TypeFor[time.Time]()
+	jsonMarshaler = reflect.TypeFor[json.Marshaler]()
+	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
+)
+
+// textSchema is the schema of a type that JSON writes as a string: a time, or
+// one with its own text form, such as a UUID, which is otherwise an array or an
+// object by its kind. nil for every other type.
+func textSchema(t reflect.Type) *Schema {
+	// A pointer is its element's schema, whichever of the two has the methods.
+	if t.Kind() == reflect.Pointer {
+		return nil
+	}
+	switch {
+	case t == timeType:
+		return &Schema{Type: "string", Format: "date-time"}
+	// Its own JSON form wins over its text form, and may be anything.
+	case t.Implements(jsonMarshaler) || !t.Implements(textMarshaler):
+		return nil
+	case t.Kind() == reflect.Array && t.Len() == 16 && t.Name() == "UUID":
+		return &Schema{Type: "string", Format: "uuid"}
+	}
+	return &Schema{Type: "string"}
 }
 
 // generateSchemaFromStructVisited produces the object-schema shape for a

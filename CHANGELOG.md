@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Additive: nothing existing changes, except the two schema and extractor gaps
+under Fixed.
+
+### Added
+
+- `Router.With` and `OpenAPIRouter.With`: middleware for some routes only. An
+  `OpenAPIRouter` keeps reading the handler's types, so a guarded route stays in
+  the specification.
+- `StrictJSON()` middleware: `JSON[T]` refuses unknown fields.
+- `ExtractErrors(mapper)` middleware: word the answer to a request an extractor
+  refused.
+
+### Fixed
+
+- OpenAPI schemas write `time.Time` as a `date-time` string and a type with a
+  text form (a UUID) as a string, not as an object or an array of integers.
+- `extractor.Path`, `Query`, `Header`, `Form` and `Cookie` fill a field that
+  implements `encoding.TextUnmarshaler`, such as a UUID, instead of refusing it
+  as unsupported.
+
 ## [2.5.1] - 2026-11-16
 
 A patch release about **response writing when something goes wrong mid-write**.

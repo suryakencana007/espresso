@@ -345,6 +345,10 @@ func translateLayerError(err error) (*Error, bool) {
 // a 413 Payload Too Large envelope. Otherwise it's wrapped as a 400 Bad
 // Request.
 func writeExtractError(w http.ResponseWriter, r *http.Request, err error) {
+	if mapped := mappedExtractError(r, err); mapped != nil {
+		writeErrorResponse(w, r, mapped)
+		return
+	}
 	var espErr *Error
 	if errors.As(err, &espErr) {
 		writeErrorResponse(w, r, espErr)

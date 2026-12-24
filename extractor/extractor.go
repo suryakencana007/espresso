@@ -2,6 +2,7 @@ package extractor
 
 import (
 	"context"
+	"encoding"
 	"encoding/xml"
 	"fmt"
 	"io"
@@ -697,6 +698,15 @@ func extractStructTagsFromCookies[T any](target *T, cookies []*http.Cookie) erro
 }
 
 func setValueFromString(v reflect.Value, s string) error {
+	// A type with its own text form, such as a UUID, reads itself.
+	if v.CanAddr() {
+		if u, ok := v.Addr().Interface().(encoding.TextUnmarshaler); ok {
+			if err := u.UnmarshalText([]byte(s)); err != nil {
+				return &TypeConversionError{Expected: v.Type().String(), Actual: "invalid " + v.Type().String(), Value: s}
+			}
+			return nil
+		}
+	}
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(s)

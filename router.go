@@ -3,6 +3,7 @@ package espresso
 import (
 	"context"
 	"net/http"
+	"slices"
 
 	"github.com/suryakencana007/espresso/v2/internal/bodylimit"
 )
@@ -44,6 +45,8 @@ type Router struct {
 	shutdownHooks []ShutdownHook
 	wsReg         *wsRegistry
 	sseReg        *sseStreamRegistry
+	// root is the router With was called on; nil for that router itself.
+	root *Router
 }
 
 // Portafilter creates a new Router with an initialized ServeMux.
@@ -106,6 +109,29 @@ func (r *Router) Use(mw ...func(http.Handler) http.Handler) *Router {
 	return r
 }
 
+// With returns a view of r whose routes also pass through mw, inside the
+// middleware r has at this moment. It registers on the same mux, so the routes
+// are served by r; middleware added to r afterwards does not apply to the view.
+// The first of mw is the outermost.
+//
+//	router.Use(logging)
+//	router.Get("/health", health)
+//	router.With(requireAdmin).Delete("/users/{id}", deleteUser)
+func (r *Router) With(mw ...func(http.Handler) http.Handler) *Router {
+	view := *r
+	view.middleware = append(slices.Clip(r.middleware), mw...)
+	view.root = r.base()
+	return &view
+}
+
+// base is the router that serves: r, or the one it is a view of.
+func (r *Router) base() *Router {
+	if r.root != nil {
+		return r.root
+	}
+	return r
+}
+
 // OnShutdown registers a hook to run during graceful shutdown.
 // Hooks run in the order they were registered, before the HTTP server
 // stops accepting new connections. Each hook receives a context with
@@ -124,7 +150,8 @@ func (r *Router) Use(mw ...func(http.Handler) http.Handler) *Router {
 //	        return cache.Flush(ctx)
 //	    })
 func (r *Router) OnShutdown(hook ShutdownHook) *Router {
-	r.shutdownHooks = append(r.shutdownHooks, hook)
+	root := r.base()
+	root.shutdownHooks = append(root.shutdownHooks, hook)
 	return r
 }
 
@@ -258,4 +285,3 @@ func (r *Router) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 func (r *Router) Handle(f any) http.HandlerFunc {
 	return Handler(f)
 }
-

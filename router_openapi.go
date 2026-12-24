@@ -41,6 +41,8 @@ type OpenAPIRouter struct {
 	// logged and recorded here rather than silently dropping the route. Inspect
 	// via Errors().
 	errs []error
+	// root is the router With was called on; nil for that router itself.
+	root *OpenAPIRouter
 }
 
 // OpenAPI creates an OpenAPI-enabled router.
@@ -61,6 +63,21 @@ func (r *OpenAPIRouter) Use(mw ...func(http.Handler) http.Handler) *OpenAPIRoute
 func (r *OpenAPIRouter) WithState(state any) *OpenAPIRouter {
 	r.router.WithState(state)
 	return r
+}
+
+// With returns a view of r whose routes also pass through mw. They are
+// documented in the same specification and served by r, and the handler is
+// still read for its types, which wrapping it in middleware by hand would hide.
+// Say what the middleware asks of a caller with openapi.Security.
+//
+//	router.With(requireAdmin).Delete("/users/{id}", deleteUser,
+//	    openapi.Security("bearer"))
+func (r *OpenAPIRouter) With(mw ...func(http.Handler) http.Handler) *OpenAPIRouter {
+	root := r
+	if r.root != nil {
+		root = r.root
+	}
+	return &OpenAPIRouter{router: r.router.With(mw...), gen: r.gen, root: root}
 }
 
 // Get registers a GET handler with OpenAPI documentation.
@@ -122,7 +139,11 @@ func (r *OpenAPIRouter) registerPath(method, path string, handler any, opts ...o
 	if err != nil {
 		log.Error().Err(err).Str("method", method).Str("path", path).
 			Msg("openapi: handler introspection failed; route omitted from spec")
-		r.errs = append(r.errs, err)
+		root := r
+		if r.root != nil {
+			root = r.root
+		}
+		root.errs = append(root.errs, err)
 		return
 	}
 
@@ -135,6 +156,9 @@ func (r *OpenAPIRouter) registerPath(method, path string, handler any, opts ...o
 // successfully. RegisterHandler returns its error directly and does not record
 // it here.
 func (r *OpenAPIRouter) Errors() []error {
+	if r.root != nil {
+		return r.root.errs
+	}
 	return r.errs
 }
 
