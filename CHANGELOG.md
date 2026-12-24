@@ -24,8 +24,9 @@ under Fixed.
 - OpenAPI schemas write `time.Time` as a `date-time` string and a type with a
   text form (a UUID) as a string, not as an object or an array of integers.
 - `extractor.Path`, `Query`, `Header`, `Form` and `Cookie` fill a field that
-  implements `encoding.TextUnmarshaler`, such as a UUID, instead of refusing it
-  as unsupported.
+  implements `encoding.TextUnmarshaler`, such as a UUID or a `*time.Time`,
+  instead of refusing it as unsupported. Strings, numbers and booleans are
+  parsed as before, whatever methods their type has.
 
 ## [2.5.1] - 2026-11-16
 

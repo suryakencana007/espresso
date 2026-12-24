@@ -698,15 +698,6 @@ func extractStructTagsFromCookies[T any](target *T, cookies []*http.Cookie) erro
 }
 
 func setValueFromString(v reflect.Value, s string) error {
-	// A type with its own text form, such as a UUID, reads itself.
-	if v.CanAddr() {
-		if u, ok := v.Addr().Interface().(encoding.TextUnmarshaler); ok {
-			if err := u.UnmarshalText([]byte(s)); err != nil {
-				return &TypeConversionError{Expected: v.Type().String(), Actual: "invalid " + v.Type().String(), Value: s}
-			}
-			return nil
-		}
-	}
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(s)
@@ -755,6 +746,11 @@ func setValueFromString(v reflect.Value, s string) error {
 		}
 		v.SetBool(b)
 	default:
+		// A kind with no parser of its own may still read itself, such as a UUID.
+		// The kinds above keep theirs, whatever methods their type has.
+		if ok, err := setText(v, s); ok {
+			return err
+		}
 		return &UnsupportedTypeError{
 			Field:    "",
 			Expected: "string, int, uint, float, or bool",
@@ -762,6 +758,30 @@ func setValueFromString(v reflect.Value, s string) error {
 		}
 	}
 	return nil
+}
+
+// setText fills v with its UnmarshalText, and reports whether it has one. A nil
+// pointer is set only when the text could be read.
+func setText(v reflect.Value, s string) (bool, error) {
+	target := v
+	switch {
+	case v.Kind() == reflect.Pointer:
+		target = reflect.New(v.Type().Elem())
+	case v.CanAddr():
+		target = v.Addr()
+	}
+	u, ok := target.Interface().(encoding.TextUnmarshaler)
+	if !ok {
+		return false, nil
+	}
+	if err := u.UnmarshalText([]byte(s)); err != nil {
+		name := v.Type().String()
+		return true, &TypeConversionError{Expected: name, Actual: "invalid " + name, Value: s}
+	}
+	if v.Kind() == reflect.Pointer {
+		v.Set(target)
+	}
+	return true, nil
 }
 
 // TypeConversionError represents a failed string-to-type conversion during extraction.

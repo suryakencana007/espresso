@@ -16,17 +16,22 @@ type (
 func StrictJSON() func(http.Handler) http.Handler { return withValue(strictJSONKey{}, true) }
 
 // ExtractErrors is middleware that lets an application word the answer to a
-// request an extractor refused. to gets the request and the extractor's error;
-// the *Error it returns is written, and nil keeps the framework's own answer.
+// request an extractor refused. to gets the request and the answer the
+// framework would give, so that it can tell by its Status a body too large from
+// one that could not be read. The *Error it returns is written instead; nil
+// keeps the framework's.
 //
 // The framework's answer carries the extractor's error text, which names Go
 // types and parser positions, so an application with its own error language
 // replaces it here:
 //
-//	router.Use(espresso.ExtractErrors(func(_ *http.Request, err error) *espresso.Error {
-//	    return espresso.ErrBadRequest("Isi permintaan tidak bisa dibaca.").Wrap(err)
+//	router.Use(espresso.ExtractErrors(func(_ *http.Request, e *espresso.Error) *espresso.Error {
+//	    if e.StatusCode != http.StatusBadRequest {
+//	        return nil
+//	    }
+//	    return espresso.ErrBadRequest("Isi permintaan tidak bisa dibaca.").Wrap(e)
 //	}))
-func ExtractErrors(to func(*http.Request, error) *Error) func(http.Handler) http.Handler {
+func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) http.Handler {
 	return withValue(extractErrorsKey{}, to)
 }
 
@@ -43,8 +48,8 @@ func strictJSON(ctx context.Context) bool {
 	return strict
 }
 
-func mappedExtractError(r *http.Request, err error) *Error {
-	if to, ok := r.Context().Value(extractErrorsKey{}).(func(*http.Request, error) *Error); ok && to != nil {
+func mappedExtractError(r *http.Request, err *Error) *Error {
+	if to, ok := r.Context().Value(extractErrorsKey{}).(func(*http.Request, *Error) *Error); ok && to != nil {
 		return to(r, err)
 	}
 	return nil

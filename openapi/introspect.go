@@ -426,7 +426,7 @@ func GeneratePathParams(t reflect.Type) []Parameter {
 		name := parts[0]
 
 		// Get schema type
-		schema := GenerateSchemaFromType(field.Type)
+		schema := parameterSchema(field.Type)
 
 		// Get description
 		desc := field.Tag.Get("doc")
@@ -477,7 +477,7 @@ func GenerateQueryParams(t reflect.Type) []Parameter {
 		required := len(parts) > 1 && parts[1] == "required"
 
 		// Get schema type
-		schema := GenerateSchemaFromType(field.Type)
+		schema := parameterSchema(field.Type)
 
 		// Get description
 		desc := field.Tag.Get("doc")

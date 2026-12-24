@@ -451,14 +451,20 @@ var (
 	timeType      = reflect.TypeFor[time.Time]()
 	jsonMarshaler = reflect.TypeFor[json.Marshaler]()
 	textMarshaler = reflect.TypeFor[encoding.TextMarshaler]()
+
+	textUnmarshaler = reflect.TypeFor[encoding.TextUnmarshaler]()
 )
 
 // textSchema is the schema of a type that JSON writes as a string: a time, or
 // one with its own text form, such as a UUID, which is otherwise an array or an
 // object by its kind. nil for every other type.
 func textSchema(t reflect.Type) *Schema {
-	// A pointer is its element's schema, whichever of the two has the methods.
+	// A pointer is its element's schema, unless only the pointer has the text
+	// method, which JSON then uses for the pointer and not for a plain value.
 	if t.Kind() == reflect.Pointer {
+		if t.Implements(textMarshaler) && !t.Elem().Implements(textMarshaler) && !t.Implements(jsonMarshaler) {
+			return &Schema{Type: "string"}
+		}
 		return nil
 	}
 	switch {
@@ -471,6 +477,23 @@ func textSchema(t reflect.Type) *Schema {
 		return &Schema{Type: "string", Format: "uuid"}
 	}
 	return &Schema{Type: "string"}
+}
+
+// parameterSchema is the schema of a path or query parameter, which is read
+// from text: a type that reads itself is a string, however it is written.
+func parameterSchema(t reflect.Type) *Schema {
+	elem := t
+	if elem.Kind() == reflect.Pointer {
+		elem = elem.Elem()
+	}
+	switch elem.Kind() {
+	case reflect.Array, reflect.Struct, reflect.Map:
+		if textSchema(elem) == nil && reflect.PointerTo(elem).Implements(textUnmarshaler) {
+			return &Schema{Type: "string"}
+		}
+	default:
+	}
+	return GenerateSchemaFromType(t)
 }
 
 // generateSchemaFromStructVisited produces the object-schema shape for a

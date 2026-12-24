@@ -71,24 +71,31 @@ func TestWithGuardsOnlyItsRoutes(t *testing.T) {
 	}
 }
 
-func TestAShutdownHookOfAViewIsTheRoutersOwn(t *testing.T) {
+func TestAShutdownHookRunsWhicheverIsServed(t *testing.T) {
 	r := espresso.Portafilter()
-	ran := make(chan struct{}, 1)
-	r.With(mark("a")).OnShutdown(func(context.Context) error { ran <- struct{}{}; return nil })
+	view := r.With(mark("a"))
+	ran := make(chan struct{}, 2)
+	hook := func(context.Context) error { ran <- struct{}{}; return nil }
+	view.OnShutdown(hook)
+	r.OnShutdown(hook)
+	for name, served := range map[string]*espresso.Router{"router": r, "view": view} {
+		brew(t, served)
+		if len(ran) != 2 {
+			t.Fatalf("%s: %d hooks ran", name, len(ran))
+		}
+		<-ran
+		<-ran
+	}
+}
+
+func brew(t *testing.T, r *espresso.Router) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		_ = r.BrewContext(ctx, espresso.WithAddr("127.0.0.1:0"))
-	}()
+	done := make(chan error)
+	go func() { done <- r.BrewContext(ctx, espresso.WithAddr("127.0.0.1:0")) }()
 	time.Sleep(50 * time.Millisecond)
 	cancel()
 	<-done
-	select {
-	case <-ran:
-	default:
-		t.Fatal("the hook did not run")
-	}
 }
 
 func TestOpenAPIKeepsAGuardedRoute(t *testing.T) {
@@ -128,8 +135,8 @@ func TestStrictJSON(t *testing.T) {
 
 func TestExtractErrorsWordsTheAnswer(t *testing.T) {
 	r := espresso.Portafilter()
-	to := func(_ *http.Request, err error) *espresso.Error {
-		if strings.Contains(err.Error(), "leave") {
+	to := func(_ *http.Request, err *espresso.Error) *espresso.Error {
+		if err.StatusCode != http.StatusBadRequest {
 			return nil
 		}
 		return espresso.ErrBadRequest("tidak terbaca").Wrap(err)
@@ -138,6 +145,54 @@ func TestExtractErrorsWordsTheAnswer(t *testing.T) {
 	if w := send(r, http.MethodPost, "/x", `{`); w.Code != http.StatusBadRequest ||
 		!strings.Contains(w.Body.String(), "tidak terbaca") || strings.Contains(w.Body.String(), "invalid JSON") {
 		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	// A body too large stays that, unless the application says otherwise.
+	small := espresso.Portafilter().WithJSONBodyLimit(4)
+	small.With(espresso.ExtractErrors(to)).Post("/x", espresso.Doppio(echo))
+	if w := send(small, http.MethodPost, "/x", `{"name":"abc"}`); w.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+type level int
+
+func (l *level) UnmarshalText([]byte) error { return http.ErrNotSupported }
+
+type optional struct {
+	ID    *uid       `query:"id"`
+	When  *time.Time `query:"when"`
+	Level level      `query:"level"`
+}
+
+// A pointer is filled when given, and a basic kind is parsed as before.
+func TestOptionalTextFieldsAndBasicKinds(t *testing.T) {
+	var got optional
+	r := espresso.Portafilter()
+	r.Get("/x", espresso.Doppio(func(_ context.Context, q *extractor.Query[optional]) (espresso.Text, error) {
+		got = q.Data
+		return espresso.Text{Body: "ok"}, nil
+	}))
+	if w := send(r, http.MethodGet, "/x?level=4", ""); w.Code != http.StatusOK || got.ID != nil || got.When != nil || got.Level != 4 {
+		t.Fatalf("%d %s %+v", w.Code, w.Body, got)
+	}
+	w := send(r, http.MethodGet, "/x?id=ab&when=2020-01-02T00:00:00Z", "")
+	if w.Code != http.StatusOK || got.ID == nil || got.ID[1] != 'b' || got.When == nil || got.When.Day() != 2 {
+		t.Fatalf("%d %s %+v", w.Code, w.Body, got)
+	}
+	if w := send(r, http.MethodGet, "/x?when=yesterday", ""); w.Code != http.StatusBadRequest {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+// The specification says what the extractor reads.
+func TestAParameterThatReadsItselfIsAString(t *testing.T) {
+	gen := openapi.New("t", "1")
+	espresso.OpenAPI(gen).Get("/x/{id}", func(context.Context, *extractor.Path[at]) (espresso.Text, error) {
+		return espresso.Text{}, nil
+	})
+	params := gen.Spec().Paths["/x/{id}"].Get.Parameters
+	if len(params) == 0 || params[0].Schema.Type != "string" {
+		t.Fatalf("%+v", params)
 	}
 }
 
