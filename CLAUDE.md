@@ -140,6 +140,7 @@ Shutdown sequence (`server.go:gracefulShutdown`):
 - New service layer → `middleware/service/layer.go`, then a `LayerConfig` constructor in `layerconfig.go` so it composes via `WithLayers`.
 - New response type → implement `IntoResponse` in `response.go` (or co-locate with the feature, e.g. SSE in `sse.go`).
 - New handler shape → add a typed `Handler*[Req,Res]` entry in `handler.go` AND wire the reflection path in `withlayers.go`'s `inferTypes`/`createTypedHandler`.
+- Exception: `multi.go` serves the two-extractor shape for `OpenAPIRouter` only, which needs the handler's types; `Router` and `WithLayers` keep to `Lungo`.
 
 ## Roadmap conventions
 

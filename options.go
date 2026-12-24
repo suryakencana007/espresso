@@ -38,9 +38,9 @@ func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) htt
 
 // HandlerErrors is middleware that lets an application turn the errors its
 // handlers return into responses, so that a handler returns its own error types
-// instead of building an *Error. to gets the request and the error; the *Error it
-// returns is written, and nil keeps the framework's own answer (500 for an error
-// it does not know).
+// instead of building an *Error. to gets the request and an error that carries no
+// *Error; the *Error it returns is written. nil asks the HandlerErrors further out,
+// and with none left the answer is the framework's own (500).
 //
 //	router.Use(espresso.HandlerErrors(func(_ *http.Request, err error) *espresso.Error {
 //	    if errors.Is(err, store.ErrNotFound) {
@@ -49,7 +49,23 @@ func ExtractErrors(to func(*http.Request, *Error) *Error) func(http.Handler) htt
 //	    return nil
 //	}))
 func HandlerErrors(to func(*http.Request, error) *Error) func(http.Handler) http.Handler {
-	return withValue(handlerErrorsKey{}, to)
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			outer, _ := r.Context().Value(handlerErrorsKey{}).(func(*http.Request, error) *Error)
+			chain := func(r *http.Request, err error) *Error {
+				if to != nil {
+					if mapped := to(r, err); mapped != nil {
+						return mapped
+					}
+				}
+				if outer != nil {
+					return outer(r, err)
+				}
+				return nil
+			}
+			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), handlerErrorsKey{}, chain)))
+		})
+	}
 }
 
 func withValue(key, value any) func(http.Handler) http.Handler {

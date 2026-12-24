@@ -79,3 +79,73 @@ func TestHandlerErrorsMapsWhatAHandlerReturns(t *testing.T) {
 		}
 	}
 }
+
+type appContext interface {
+	context.Context
+	User() string
+}
+
+func TestOpenAPITwoExtractorShapes(t *testing.T) {
+	gen := openapi.New("t", "1")
+	r := espresso.OpenAPI(gen)
+	r.Patch("/x/{name}", func(_ context.Context, p *extractor.Path[byName], _ *espresso.JSON[named]) espresso.JSON[named] {
+		return espresso.JSON[named]{Data: named{Name: p.Data.Name}, Header: http.Header{"ETag": {`"1"`}}}
+	})
+	w := send(r, http.MethodPatch, "/x/a", `{}`)
+	if w.Code != http.StatusOK || w.Header().Get("ETag") != `"1"` || w.Header().Get("Content-Type") != "application/json" {
+		t.Fatalf("%d %v", w.Code, w.Header())
+	}
+	r.Post("/f/{name}", func(context.Context, *extractor.File, *extractor.Path[byName]) (espresso.JSON[named], error) {
+		return espresso.JSON[named]{}, nil
+	})
+	if op := gen.Spec().Paths["/f/{name}"].Post; len(op.Parameters) != 1 {
+		t.Fatalf("path parameter lost: %+v", op.Parameters)
+	}
+	for name, handler := range map[string]any{
+		"a concrete error type": func(context.Context, *extractor.Path[byName], *espresso.JSON[named]) (espresso.JSON[named], *espresso.Error) {
+			return espresso.JSON[named]{}, nil
+		},
+		"a narrower context": func(appContext, *extractor.Path[byName], *espresso.JSON[named]) (espresso.JSON[named], error) {
+			return espresso.JSON[named]{}, nil
+		},
+		"three extractors": func(context.Context, *extractor.Path[byName], *extractor.Path[byName], *espresso.JSON[named]) (espresso.JSON[named], error) {
+			return espresso.JSON[named]{}, nil
+		},
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Errorf("%s: registered", name)
+				}
+			}()
+			espresso.OpenAPI(openapi.New("t", "1")).Post("/y", handler)
+		}()
+	}
+}
+
+func TestHandlerErrorsKeepsAChosenStatusAndAsksOutwards(t *testing.T) {
+	outer := func(*http.Request, error) *espresso.Error { return espresso.ErrNotFound("outer") }
+	inner := func(_ *http.Request, err error) *espresso.Error {
+		if errors.Is(err, errGone) {
+			return espresso.ErrNotFound("inner")
+		}
+		return nil
+	}
+	r := espresso.Portafilter()
+	r.Use(espresso.HandlerErrors(outer))
+	r.With(espresso.HandlerErrors(inner)).Post("/y", espresso.Doppio(
+		func(_ context.Context, req *espresso.JSON[named]) (espresso.JSON[named], error) {
+			switch req.Data.Name {
+			case "gone":
+				return espresso.JSON[named]{}, errGone
+			case "taken":
+				return espresso.JSON[named]{}, espresso.ErrConflict("taken").Wrap(errGone)
+			}
+			return espresso.JSON[named]{}, errors.New("unknown")
+		}))
+	for body, want := range map[string]string{`{"name":"gone"}`: "inner", `{"name":"taken"}`: "taken", `{}`: "outer"} {
+		if w := send(r, http.MethodPost, "/y", body); !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %d %s", body, w.Code, w.Body)
+		}
+	}
+}

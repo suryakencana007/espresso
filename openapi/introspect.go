@@ -173,9 +173,8 @@ func Introspect(handler any) (*HandlerInfo, error) {
 		if kind != KindUnknown {
 			info.ExtractorKinds = append(info.ExtractorKinds, kind)
 			innerType := extractInnerType(paramType)
-			if innerType != nil {
-				info.RequestTypes = append(info.RequestTypes, innerType)
-			}
+			// Nil for File and Files: the two slices are read by the same index.
+			info.RequestTypes = append(info.RequestTypes, innerType)
 		} else if paramType.Implements(fromRequestIf) {
 			// Generic FromRequest implementation
 			info.ExtractorKinds = append(info.ExtractorKinds, KindUnknown)
